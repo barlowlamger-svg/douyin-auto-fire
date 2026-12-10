@@ -45,6 +45,33 @@ sent to on a guessed number.
 Groups are skipped when the name ends with 群, or matches
 ``Name(N)`` / ``Name（N）`` (member-count suffix, same rule as the
 upstream search code).
+
+Root causes found in Dry Run #3, 2026-12-10 (run 48477173364),
+fixed in v3 — read before touching the matcher again:
+
+1. The flame icon is NEVER matched by class/alt selectors.
+   ``has_flame_img`` was False for all 47 scanned rows: Douyin
+   renders the badge with hashed CSS-module class names and no alt
+   text. The only row that matched ("悲伤荷包蛋") did so because
+   its message preview "[续火花]" contains the substring "火花" —
+   not because any icon was detected. The reliable signal is
+   structural instead: in a row's innerText the spark day count
+   sits on the line IMMEDIATELY after the name line, while
+   unread-count digits sit at the END of the row (after the
+   message preview). Verified against all 47 rows of the Dry Run #3
+   artifact — the 9 real spark rows all have a pure-digit second
+   line, and no other row does. See ``digit-after-name`` below.
+
+2. The extracted "name" was NOT a bare name. The title element's
+   innerText is "name\\n<days>\\n<time>" (e.g.
+   "悲伤荷包蛋\\n37\\n昨天 16:02"), and that whole multi-line
+   string became the search/open target — search can never match
+   it, and the chat-header confirmation compares it against the
+   bare header title, so even a clicked row could not confirm.
+   The display name is always the FIRST line; ``parse_row_text``
+   normalises to it, and the scan JS does the same. A secondary
+   effect: group detection (name ends with 群) was broken on
+   multi-line names; normalising fixes that too.
 """
 from __future__ import annotations
 
@@ -92,7 +119,15 @@ def parse_row_text(name: str, raw_text: str, child_texts: list[str] | None = Non
     order, when the JS extractor could supply it. ``raw_text`` is the
     row's full innerText as a fallback.
     """
-    row = SparkRow(name=(name or "").strip(), raw_text=raw_text or "")
+    # Root cause 2 (Dry Run #3): the title element's innerText is
+    # "name\n<days>\n<time>", NOT a bare name. Normalise to the first
+    # non-empty line — the display name is always the first line.
+    # Without this, search / row-click / header-confirm all compare
+    # against a multi-line string and can never match, and group
+    # detection (name ends with 群) breaks too.
+    bare_lines = [(ln.strip()) for ln in (name or "").splitlines() if ln.strip()]
+    bare_name = bare_lines[0] if bare_lines else ""
+    row = SparkRow(name=bare_name, raw_text=raw_text or "")
     text = row.raw_text or ""
     children = [c.strip() for c in (child_texts or []) if c and c.strip()]
 
@@ -117,7 +152,30 @@ def parse_row_text(name: str, raw_text: str, child_texts: list[str] | None = Non
         row.source = "progress-text"
         return row
 
-    # 2) Explicit "NN天".
+    # 2) Structural rule — the v3 fix for Dry Run #3 (2026-12-10).
+    # The spark day count sits on the line IMMEDIATELY after the name
+    # line in the row's innerText; unread-count digits sit at the END
+    # of the row, after the message preview. Verified against all 47
+    # rows of the Dry Run #3 artifact: the 9 real spark rows all have
+    # a pure-digit second line and no other row does (second lines
+    # are times like "14分钟前" / "昨天 16:02" / "03:29" / "11/26").
+    # This replaces the icon matching that never fired (see module
+    # docstring): position, not class/alt, is the reliable signal.
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    try:
+        name_idx = lines.index(bare_name)
+    except ValueError:
+        name_idx = 0
+    if name_idx + 1 < len(lines):
+        nxt = lines[name_idx + 1]
+        if nxt.isdigit() and 1 <= int(nxt) <= 9999:
+            row.days = int(nxt)
+            row.status = "lit"
+            row.reason = f"{row.days}天"
+            row.source = "digit-after-name"
+            return row
+
+    # 3) Explicit "NN天".
     m = DAYS_RE.search(text)
     if m:
         row.days = int(m.group(1))
@@ -126,10 +184,13 @@ def parse_row_text(name: str, raw_text: str, child_texts: list[str] | None = Non
         row.source = "days-text"
         return row
 
-    # 3) Pure-digit badge. Exclude clock times ("09:11") and
+    # 4) Pure-digit badge. Exclude clock times ("09:11") and
     # message-preview numbers by requiring digits only.
     # Sources: child elements when available, otherwise lines of the
     # raw row text. Flame may live in either source.
+    # NOTE: a digit that is NOT right after the name (e.g. an unread
+    # count at the end of the row) reaches here only when step 2 did
+    # not fire — it is still NOT guessed without a flame signal.
     candidates = list(children)
     candidates += [line.strip() for line in text.splitlines() if line.strip()]
     pure_digits = [c for c in candidates if c.isdigit()]
@@ -155,7 +216,7 @@ def parse_row_text(name: str, raw_text: str, child_texts: list[str] | None = Non
         row.source = "digit-child-no-flame"
         return row
 
-    # 4) Icon-only spark: the JS extractor appends a "\n火花" marker
+    # 5) Icon-only spark: the JS extractor appends a "\n火花" marker
     # when the row carries a spark icon (any colour) but no readable
     # number. That marker is a real badge, not a message preview, so
     # it counts as having a spark (user rule: 不管是什么颜色).
@@ -165,7 +226,7 @@ def parse_row_text(name: str, raw_text: str, child_texts: list[str] | None = Non
         row.source = "icon-only"
         return row
 
-    # 5) "[续火花]" preview means the other side already sent today and
+    # 6) "[续火花]" preview means the other side already sent today and
     # the spark is alive, but it carries no day count. Not enough alone.
     if "[续火花]" in text:
         row.reason = "有[续火花]但无天数，不推测"
@@ -269,7 +330,10 @@ SCAN_JS = r"""
     let name = '';
     for (const ts of titleSels) {
       const n = row.querySelector(ts);
-      if (n && (n.innerText || '').trim()) { name = n.innerText.trim(); break; }
+      // v3: the title node's innerText is "name\n<days>\n<time>", not
+      // a bare name (Dry Run #3). Take the first line only — a
+      // multi-line "name" can never be searched or clicked open.
+      if (n && (n.innerText || '').trim()) { name = n.innerText.trim().split('\n')[0].trim(); break; }
     }
     if (!name) continue;
     // Child texts in DOM order, for the pure-digit badge check.
@@ -287,7 +351,11 @@ SCAN_JS = r"""
       // Spark badge, ANY colour: orange flame, grey droplet, etc.
       // (User rule 2026-12-10: 不管是什么颜色.) Match by icon class/alt,
       // not by colour — the DOM has no reliable colour attribute.
-      has_flame_img: !!row.querySelector('img[alt*="火"], img[alt*="焰"], img[alt*="水滴"], svg[class*="flame"], svg[class*="spark"], svg[class*="droplet"], [class*="flame"], [class*="Flame"], [class*="spark"], [class*="Spark"], [class*="droplet"], [class*="Droplet"]'),
+      // v3 note: class/alt matching NEVER fired in Dry Run #3 (hashed
+      // class names, no alt text) — the digit-after-name rule in
+      // parse_row_text is now the primary signal; the src-based
+      // matchers below are a secondary net for CDN badge images.
+      has_flame_img: !!row.querySelector('img[alt*="火"], img[alt*="焰"], img[alt*="水滴"], img[src*="flame"], img[src*="spark"], img[src*="fire"], img[src*="huo"], svg[class*="flame"], svg[class*="spark"], svg[class*="droplet"], [class*="flame"], [class*="Flame"], [class*="spark"], [class*="Spark"], [class*="droplet"], [class*="Droplet"]'),
     });
   }
   return out;
