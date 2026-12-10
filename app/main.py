@@ -52,6 +52,9 @@ async def run(dry_run: bool = False, env_file: str | None = None) -> int:
     results: list[TargetResult] = []
     screenshots: list[Path] = []
     fatal_error: Exception | None = None
+    # 自动检测新发现的好友（不在固定名单里）：他们打开失败时只记跳过，
+    # 不计入失败、不中断整轮、不让退出码变 1。固定名单失败仍是真失败。
+    auto_only_names: set[str] = set()
 
     try:
         # 阶段1: 打开浏览器
@@ -84,20 +87,24 @@ async def run(dry_run: bool = False, env_file: str | None = None) -> int:
                 fatal_error = exc
 
             # 阶段2.5: 自动检测火花（仅当 auto_detect.enabled）
-            # 扫描失败绝不中断整轮：回落到静态名单，继续发送。
+            # 用户 2026-12-10 已取消固定名单：只按扫描结果发，有火花
+            # 就发，没有就不发。always_include 为空时就是纯自动模式，
+            # 扫描失败也不回落到任何固定名单（因为已经没有固定名单了）。
             if fatal_error is None and task.auto_detect.enabled:
+                from dataclasses import replace as _replace
+                from app.models import Target as _Target
+                always_include_names = list(task.auto_detect.always_include)
                 try:
                     scanned = await scan_spark_targets(page, min_days=task.auto_detect.min_days)
-                    # 静态名单的消息模板：新发现的好友沿用第一条模板。
-                    default_messages = task.targets[0].messages if task.targets else ()
-                    from dataclasses import replace as _replace
-                    from app.models import Target as _Target
+                    default_messages = task.default_messages or (
+                        task.targets[0].messages if task.targets else ()
+                    )
                     to_send, skipped = select_targets(
                         scanned,
                         min_days=task.auto_detect.min_days,
                         include_broken=task.auto_detect.include_broken,
                         include_reigniting=task.auto_detect.include_reigniting,
-                        always_include=list(task.auto_detect.always_include) or [t.name for t in task.targets],
+                        always_include=always_include_names,
                         exclude=list(task.auto_detect.exclude),
                     )
                     # 上限保护：防止一次扫出几十人被风控。
@@ -109,11 +116,14 @@ async def run(dry_run: bool = False, env_file: str | None = None) -> int:
                             merged.append(existing[row.name])
                         else:
                             merged.append(_Target(name=row.name, messages=default_messages))
-                    if merged:
-                        task = _replace(task, targets=tuple(merged))
-                        aliases = build_target_aliases(task.targets)
-                        _configure_logging(settings.artifacts_dir, aliases)
-                        multi_stage, target_progress = create_single_run_progress(len(task.targets))
+                    # 纯自动模式：merged 就是全部待发送名单（可能为空）。
+                    # 为空时不算失败，今晚就是没人有火花，不发。
+                    task = _replace(task, targets=tuple(merged))
+                    aliases = build_target_aliases(task.targets)
+                    _configure_logging(settings.artifacts_dir, aliases)
+                    multi_stage, target_progress = create_single_run_progress(len(task.targets))
+                    always = set(always_include_names)
+                    auto_only_names = {t.name for t in merged if t.name not in always}
                     report = scan_report(scanned, to_send, skipped)
                     (settings.artifacts_dir / "spark-scan.json").write_text(
                         json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -126,7 +136,12 @@ async def run(dry_run: bool = False, env_file: str | None = None) -> int:
                         len(skipped),
                     )
                 except Exception:
-                    LOGGER.exception("自动检测失败，回落到静态名单继续发送")
+                    # 扫描失败：有固定名单时回落到固定名单；纯自动模式
+                    # 下没有固定名单可回落，今晚不发，不算失败。
+                    LOGGER.exception("自动检测失败")
+                    if not always_include_names and not task.targets:
+                        task = _replace(task, targets=())
+                        LOGGER.info("纯自动模式且扫描失败：今晚不发任何人")
 
             # 阶段3: 发送消息
             if fatal_error is None:
@@ -203,6 +218,19 @@ async def run(dry_run: bool = False, env_file: str | None = None) -> int:
                     except Exception as exc:
                         # 其他错误，根据错误类型决定是否继续
                         error_category = classify_error(exc)
+                        if target.name in auto_only_names:
+                            # 自动发现的新人：搜不到 / 打不开只是少发一个人，
+                            # 记跳过继续跑，不中断、不计失败、不留截图。
+                            # 固定名单的失败仍走下面的 failed 分支。
+                            LOGGER.warning(
+                                "自动发现的新好友处理失败，已跳过: %s (%s)",
+                                alias, exc,
+                            )
+                            results.append(TargetResult(target=target.name, status="skipped", sent=sent, error=str(exc), target_alias=alias))
+                            target_progress.finish_target("skipped")
+                            multi_stage.update_progress(1)
+                            continue
+
                         LOGGER.exception("好友处理失败: %s (错误类型: %s)", alias, error_category.value)
 
                         screenshot = await _screenshot(page, settings.artifacts_dir, alias)
@@ -270,7 +298,8 @@ async def run(dry_run: bool = False, env_file: str | None = None) -> int:
     await _notify_webhook(settings, task.task_id, dry_run, results, screenshots)
     succeeded = sum(result.status == "success" for result in results)
     failed = sum(result.status == "failed" for result in results)
-    LOGGER.info("执行结束: 成功 %d，失败 %d", succeeded, failed)
+    skipped = sum(result.status == "skipped" for result in results)
+    LOGGER.info("执行结束: 成功 %d，失败 %d，跳过 %d", succeeded, failed, skipped)
 
     if fatal_error is not None:
         raise fatal_error

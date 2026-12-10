@@ -35,7 +35,7 @@ class Sticker:
 class AutoDetectConfig:
     """Auto-detect rule. Disabled by default — static list behaviour is unchanged."""
     enabled: bool = False
-    min_days: int = 10
+    min_days: int = 1
     include_broken: bool = True
     include_reigniting: bool = True
     max_targets: int = 30
@@ -56,6 +56,10 @@ class TaskConfig:
     target_open_retries: int = 1
     target_open_timeout_seconds: float = 15.0
     auto_detect: AutoDetectConfig = AutoDetectConfig()
+    # Message template used for auto-detected targets. When the fixed
+    # list is cancelled (friends=[]), targets is empty and this is the
+    # only place the message comes from.
+    default_messages: tuple[Message, ...] = ()
 
 
 @dataclass(frozen=True)

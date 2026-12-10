@@ -49,16 +49,30 @@ def load_task(settings: Settings) -> TaskConfig:
     if not isinstance(raw, dict):
         raise ConfigError("任务配置必须是 JSON 对象")
 
+    auto_detect_cfg = _parse_auto_detect(raw.get("auto_detect", {}))
     targets_raw = raw.get("targets")
+    default_messages: tuple[Message, ...] = ()
     if targets_raw is None and "friends" in raw:
         friends = raw.get("friends")
         messages = raw.get("messages")
-        if not isinstance(friends, list) or not friends:
-            raise ConfigError("friends 必须是非空数组")
         if not isinstance(messages, list) or not messages:
             raise ConfigError("messages 必须是非空数组")
-        targets_raw = [{"name": name, "messages": messages} for name in friends]
-    if not isinstance(targets_raw, list) or not targets_raw:
+        if not isinstance(friends, list):
+            raise ConfigError("friends 必须是非数组")
+        if not friends:
+            # Auto-only mode (user 2026-12-10: 取消固定名单): no fixed
+            # list at all. Messages are kept as the template for
+            # auto-detected targets; targets starts empty.
+            if not auto_detect_cfg.enabled:
+                raise ConfigError("friends 为空时必须开启 auto_detect")
+            default_messages = tuple(
+                _parse_message(item, f"messages[{i}]", settings.task_config_path.parent)
+                for i, item in enumerate(messages)
+            )
+            targets_raw = []
+        else:
+            targets_raw = [{"name": name, "messages": messages} for name in friends]
+    if not isinstance(targets_raw, list):
         raise ConfigError("targets 必须是非空数组")
 
     targets = tuple(_parse_target(item, index, settings.task_config_path.parent) for index, item in enumerate(targets_raw))
@@ -85,6 +99,8 @@ def load_task(settings: Settings) -> TaskConfig:
     )
     if target_open_timeout_seconds <= 0:
         raise ConfigError("target_open_timeout_seconds 必须大于 0")
+    if targets and not default_messages:
+        default_messages = targets[0].messages
     task = TaskConfig(
         task_id=_non_empty_string(raw.get("task_id", "daily-streak"), "task_id"),
         timezone=_non_empty_string(raw.get("timezone", "Asia/Shanghai"), "timezone"),
@@ -96,7 +112,8 @@ def load_task(settings: Settings) -> TaskConfig:
         prevent_duplicates=raw.get("prevent_duplicates", False),
         target_open_retries=target_open_retries,
         target_open_timeout_seconds=target_open_timeout_seconds,
-        auto_detect=_parse_auto_detect(raw.get("auto_detect", {})),
+        auto_detect=auto_detect_cfg,
+        default_messages=default_messages,
     )
     if not isinstance(task.continue_on_error, bool):
         raise ConfigError("continue_on_error 必须是布尔值")
@@ -115,7 +132,7 @@ def _parse_auto_detect(raw: Any) -> AutoDetectConfig:
     enabled = raw.get("enabled", False)
     if not isinstance(enabled, bool):
         raise ConfigError("auto_detect.enabled 必须是布尔值")
-    min_days = raw.get("min_days", 10)
+    min_days = raw.get("min_days", 1)
     if isinstance(min_days, bool) or not isinstance(min_days, int) or min_days < 1:
         raise ConfigError("auto_detect.min_days 必须是 ≥1 的整数")
     max_targets = raw.get("max_targets", 30)

@@ -2,9 +2,10 @@
 
 Why this file exists
 --------------------
-The upstream project only sends to a static `friends` list. If a new
-friend reaches 10+ days, or an old spark breaks, the static list never
-picks them up until someone edits the config by hand.
+User rule 2026-12-10 (final): NO fixed list. Every night the scanner
+reads the chat list and sends to whoever HAS a spark badge beside
+their chat, regardless of its colour (orange flame, grey droplet,
+any colour). No spark badge -> no send.
 
 This scanner runs *before* sending, on the same logged-in chat page:
 
@@ -12,13 +13,13 @@ This scanner runs *before* sending, on the same logged-in chat page:
    1-to-1 row it can see (groups are skipped).
 2. For each row, read its name + spark badge from the DOM.
 3. Keep a row when it matches the user's rule:
-   - spark days >= ``min_days`` (default 10), OR
+   - it has a spark badge (any colour/icon: flame, droplet, …),
+     with spark days >= ``min_days`` (default 1, i.e. any spark), OR
    - status is broken / reigniting: text contains 重燃 / 断 / 待重燃,
      or a progress like ``1/3`` / ``2/3``.
-4. Always keep ``always_include`` (the 9 friends the user already
-   confirmed on 2026-12-10), even if the scan misses them. That way a
-   DOM change can never silently drop a known friend — the worst case
-   is "no new friends found this run", never "lost an old friend".
+4. ``always_include`` is now empty by default (fixed list cancelled).
+   If it is ever set again, those names are sent as-is without
+   re-checking the scan.
 
 Fragility, stated plainly
 -------------------------
@@ -154,7 +155,17 @@ def parse_row_text(name: str, raw_text: str, child_texts: list[str] | None = Non
         row.source = "digit-child-no-flame"
         return row
 
-    # 4) "[续火花]" preview means the other side already sent today and
+    # 4) Icon-only spark: the JS extractor appends a "\n火花" marker
+    # when the row carries a spark icon (any colour) but no readable
+    # number. That marker is a real badge, not a message preview, so
+    # it counts as having a spark (user rule: 不管是什么颜色).
+    if "\n火花" in text:
+        row.status = "lit"
+        row.reason = "有火花图标"
+        row.source = "icon-only"
+        return row
+
+    # 5) "[续火花]" preview means the other side already sent today and
     # the spark is alive, but it carries no day count. Not enough alone.
     if "[续火花]" in text:
         row.reason = "有[续火花]但无天数，不推测"
@@ -167,7 +178,7 @@ def parse_row_text(name: str, raw_text: str, child_texts: list[str] | None = Non
 def select_targets(
     rows: list[SparkRow],
     *,
-    min_days: int = 10,
+    min_days: int = 1,
     include_broken: bool = True,
     include_reigniting: bool = True,
     always_include: list[str] | None = None,
@@ -175,8 +186,15 @@ def select_targets(
 ) -> tuple[list[SparkRow], list[SparkRow]]:
     """Split scanned rows into (to_send, skipped).
 
-    ``always_include`` names are always sent, even when the scan could
-    not read their badge. ``exclude`` wins over everything.
+    Rules set by the user 2026-12-10:
+    - Fixed list (``always_include``) is sent as-is, WITHOUT re-checking
+      the scan. The scan result for those names is never consulted, so
+      a missed badge can never drop a fixed friend.
+    - New friends are only auto-added when they HAVE a spark:
+      spark days >= ``min_days`` (default 1, i.e. any spark),
+      or when broken / reigniting. No spark badge -> not sent.
+      (User rule 2026-12-10: 有火花就发，没有就不发.)
+    ``exclude`` wins over everything.
     """
     always = [n.strip() for n in (always_include or []) if n and n.strip()]
     excluded = {n.strip() for n in (exclude or []) if n and n.strip()}
@@ -196,18 +214,14 @@ def select_targets(
         ))
 
     # 1) Always-include first, in the user's order — stable ordering.
+    # Fixed list is NOT re-checked against the scan (user rule
+    # 2026-12-10: 固定名单不用再次检索). Add purely from the list.
     for name in always:
         if name in excluded:
             continue
-        row = by_name.get(name)
-        if row is None:
-            _add(SparkRow(name=name, status="unknown",
-                          reason="固定名单，扫描未见到该会话仍发送",
-                          source="always-include-missing"), "固定名单")
-        elif row.status in ("lit", "broken", "reigniting"):
-            _add(row, row.reason or "固定名单")
-        else:
-            _add(row, f"固定名单（扫描未读到火花：{row.reason or 'unknown'}）")
+        _add(SparkRow(name=name, status="unknown",
+                      reason="固定名单，不检索直接发送",
+                      source="always-include"), "固定名单")
 
     # 2) Auto-detected new friends.
     for row in rows:
@@ -270,7 +284,10 @@ SCAN_JS = r"""
       name,
       raw_text: (row.innerText || '').trim(),
       child_texts: uniq.slice(0, 40),
-      has_flame_img: !!row.querySelector('img[alt*="火"], img[alt*="焰"], svg[class*="flame"], [class*="flame"], [class*="spark"]'),
+      // Spark badge, ANY colour: orange flame, grey droplet, etc.
+      // (User rule 2026-12-10: 不管是什么颜色.) Match by icon class/alt,
+      // not by colour — the DOM has no reliable colour attribute.
+      has_flame_img: !!row.querySelector('img[alt*="火"], img[alt*="焰"], img[alt*="水滴"], svg[class*="flame"], svg[class*="spark"], svg[class*="droplet"], [class*="flame"], [class*="Flame"], [class*="spark"], [class*="Spark"], [class*="droplet"], [class*="Droplet"]'),
     });
   }
   return out;
@@ -286,7 +303,7 @@ LIST_CONTAINER_JS = r"""
 """
 
 
-async def scan_spark_targets(page, *, min_days: int = 10) -> list[SparkRow]:
+async def scan_spark_targets(page, *, min_days: int = 1) -> list[SparkRow]:
     """Scroll the chat list and return one SparkRow per 1-to-1 row seen."""
     # Scroll to load lazy rows. The list is virtualised on long accounts:
     # keep scrolling until the visible set stops growing, max 30 rounds.

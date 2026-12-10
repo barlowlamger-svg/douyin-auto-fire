@@ -49,9 +49,32 @@ class DouyinChat:
 
         result = await self._search_result(name)
         if result is None:
-            raise PageOperationError("搜索不到目标好友")
+            # 搜索框搜不到时，回落到直接点聊天列表里的会话行。
+            # 自动检测就是从这个列表里发现这个人的，说明列表里有他，
+            # 只是搜索按昵称匹配不到（常见原因：列表显示的是备注名，
+            # 或名字里有搜索框处理不了的特殊字符）。
+            row = await self._open_from_conversation_list(name)
+            if row is None:
+                raise PageOperationError("搜索不到目标好友")
+            await row.click(force=True)
+            await self._confirm_opened(name)
+            return
         await result.click(force=True)
         await self._confirm_opened(name)
+
+    async def _open_from_conversation_list(self, name: str) -> Locator | None:
+        """清空搜索框，让左侧恢复成完整会话列表，再点同名会话行。
+
+        失败时返回 None 而不是抛错，让调用方决定是继续回落还是报错。
+        """
+        try:
+            search = await first_visible(self.page, SEARCH_INPUTS, self.timeout_ms)
+            await search.click()
+            await search.fill("")
+            await self.page.wait_for_timeout(800)
+            return await self._find_conversation_row(name)
+        except Exception:
+            return None
 
     async def _search_result(self, name: str) -> Locator | None:
         # Search mode renders a separate SearchPanel. Its "发消息" action is the
@@ -106,6 +129,13 @@ class DouyinChat:
 
         # The nickname node can be hidden while its conversation row is visible.
         # Locate and click the complete row instead of relying on text visibility.
+        return await self._find_conversation_row(name)
+
+    async def _find_conversation_row(self, name: str) -> Locator | None:
+        """在左侧会话列表里找同名会话行（严格精确匹配，群聊只认成员数后缀）。
+
+        搜索面板打开时列表可能被过滤/隐藏，调用前应先清空搜索框。
+        """
         row_selectors = (
             '[data-e2e="conversation-item"]',
             '[class*="conversationConversationItem"]',
