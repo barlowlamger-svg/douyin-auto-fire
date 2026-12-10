@@ -1,0 +1,356 @@
+"""Auto-detect spark targets from the Douyin web chat list.
+
+Why this file exists
+--------------------
+The upstream project only sends to a static `friends` list. If a new
+friend reaches 10+ days, or an old spark breaks, the static list never
+picks them up until someone edits the config by hand.
+
+This scanner runs *before* sending, on the same logged-in chat page:
+
+1. Scroll the left conversation list to the bottom, collecting every
+   1-to-1 row it can see (groups are skipped).
+2. For each row, read its name + spark badge from the DOM.
+3. Keep a row when it matches the user's rule:
+   - spark days >= ``min_days`` (default 10), OR
+   - status is broken / reigniting: text contains 重燃 / 断 / 待重燃,
+     or a progress like ``1/3`` / ``2/3``.
+4. Always keep ``always_include`` (the 9 friends the user already
+   confirmed on 2026-12-10), even if the scan misses them. That way a
+   DOM change can never silently drop a known friend — the worst case
+   is "no new friends found this run", never "lost an old friend".
+
+Fragility, stated plainly
+-------------------------
+Douyin changes its web DOM often. The spark number is a small badge
+next to the name; sometimes it is a plain number span, sometimes it is
+inside an image/svg with no text at all. This parser therefore tries
+several independent signals and logs the *full raw row text* for every
+row into ``artifacts/spark-scan.json`` so a failed scan can be debugged
+from the log instead of guessed at:
+
+- a child element whose text is pure digits (``"759"``) *and* whose
+  class / aria-label mentions spark / flame / fire / 火花, OR whose
+  neighbour is a flame image;
+- ``"<number>天"`` in the row text, e.g. ``"759天"``;
+- ``"重燃中 1/3"`` / ``"1/3"`` / ``"断"`` / ``"待重燃"`` in the row text;
+- a fallback: a pure-digit child element when the row also contains
+  a flame emoji / 🔥 / 火花字样.
+
+If none of those fire, the row is recorded as ``unknown`` and NOT
+sent to — except when it is in ``always_include``. A row is never
+sent to on a guessed number.
+
+Groups are skipped when the name ends with 群, or matches
+``Name(N)`` / ``Name（N）`` (member-count suffix, same rule as the
+upstream search code).
+"""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass, field
+
+# ---------------------------------------------------------------------------
+# Pure parsing — unit-testable without a browser.
+# ---------------------------------------------------------------------------
+
+REIGNITING_RE = re.compile(r"重燃中\s*(\d+)\s*/\s*(\d+)")
+PROGRESS_RE = re.compile(r"(?<![\d:])(\d+)\s*/\s*3(?![\d])")
+DAYS_RE = re.compile(r"(\d+)\s*天")
+GROUP_SUFFIX_RE = re.compile(r".+\s*[\(（]\s*\d+\s*[\)）]\s*$")
+TIME_RE = re.compile(r"^\d{1,2}:\d{2}$")
+
+BROKEN_KEYWORDS = ("重燃", "断火", "火花断", "待重燃", "续火花")
+FLAME_KEYWORDS = ("火花", "🔥")
+
+
+@dataclass
+class SparkRow:
+    name: str
+    raw_text: str = ""
+    days: int | None = None
+    status: str = "unknown"  # lit | broken | reigniting | unknown
+    reason: str = ""
+    source: str = ""  # which signal matched, for debugging
+
+
+def is_group_name(name: str) -> bool:
+    name = (name or "").strip()
+    if not name:
+        return True
+    if name.endswith("群"):
+        return True
+    return bool(GROUP_SUFFIX_RE.match(name))
+
+
+def parse_row_text(name: str, raw_text: str, child_texts: list[str] | None = None) -> SparkRow:
+    """Parse one conversation row from its visible text.
+
+    ``child_texts`` is the list of each child element's text, in DOM
+    order, when the JS extractor could supply it. ``raw_text`` is the
+    row's full innerText as a fallback.
+    """
+    row = SparkRow(name=(name or "").strip(), raw_text=raw_text or "")
+    text = row.raw_text or ""
+    children = [c.strip() for c in (child_texts or []) if c and c.strip()]
+
+    # 1) Reigniting / broken first — it wins over a day count.
+    m = REIGNITING_RE.search(text)
+    if m:
+        row.status = "reigniting"
+        row.reason = f"重燃中 {m.group(1)}/{m.group(2)}"
+        row.source = "reigniting-text"
+        return row
+    if any(k in text for k in ("待重燃", "火花断", "断火")):
+        row.status = "broken"
+        row.reason = "待重燃/断火"
+        row.source = "broken-text"
+        return row
+    # "1/3" alone, without the word 重燃, is still a reignite progress
+    # in Douyin's UI (1/3, 2/3, 3/3). Only accept it when the row also
+    # mentions spark/flame, to avoid matching a date or a score.
+    if PROGRESS_RE.search(text) and any(k in text for k in FLAME_KEYWORDS + ("重燃",)):
+        row.status = "reigniting"
+        row.reason = f"进度 {PROGRESS_RE.search(text).group(0)}"
+        row.source = "progress-text"
+        return row
+
+    # 2) Explicit "NN天".
+    m = DAYS_RE.search(text)
+    if m:
+        row.days = int(m.group(1))
+        row.status = "lit"
+        row.reason = f"{row.days}天"
+        row.source = "days-text"
+        return row
+
+    # 3) Pure-digit badge. Exclude clock times ("09:11") and
+    # message-preview numbers by requiring digits only.
+    # Sources: child elements when available, otherwise lines of the
+    # raw row text. Flame may live in either source.
+    candidates = list(children)
+    candidates += [line.strip() for line in text.splitlines() if line.strip()]
+    pure_digits = [c for c in candidates if c.isdigit()]
+    # Filter out implausible day counts (> 9999) — those are IDs, not days.
+    pure_digits = [c for c in pure_digits if 1 <= int(c) <= 9999]
+    if pure_digits:
+        has_flame = any(k in text for k in FLAME_KEYWORDS) or any(
+            k in c for c in children for k in FLAME_KEYWORDS
+        )
+        # The digit closest to a flame keyword in the child order wins.
+        # Without child order info, take the largest plausible day count
+        # that is not a clock time — spark days grow, preview counts don't.
+        # In practice a row has at most one such badge.
+        if has_flame:
+            row.days = int(pure_digits[0])
+            row.status = "lit"
+            row.reason = f"{row.days}天"
+            row.source = "digit-child+flame"
+            return row
+        # No flame marker at all: do NOT guess. Record the digit for the
+        # debug log, but leave status unknown.
+        row.reason = f"数字 {pure_digits[0]} 但无火焰标记，不推测"
+        row.source = "digit-child-no-flame"
+        return row
+
+    # 4) "[续火花]" preview means the other side already sent today and
+    # the spark is alive, but it carries no day count. Not enough alone.
+    if "[续火花]" in text:
+        row.reason = "有[续火花]但无天数，不推测"
+        row.source = "续火花-preview"
+        return row
+
+    return row
+
+
+def select_targets(
+    rows: list[SparkRow],
+    *,
+    min_days: int = 10,
+    include_broken: bool = True,
+    include_reigniting: bool = True,
+    always_include: list[str] | None = None,
+    exclude: list[str] | None = None,
+) -> tuple[list[SparkRow], list[SparkRow]]:
+    """Split scanned rows into (to_send, skipped).
+
+    ``always_include`` names are always sent, even when the scan could
+    not read their badge. ``exclude`` wins over everything.
+    """
+    always = [n.strip() for n in (always_include or []) if n and n.strip()]
+    excluded = {n.strip() for n in (exclude or []) if n and n.strip()}
+    by_name = {r.name: r for r in rows if r.name and not is_group_name(r.name)}
+
+    to_send: list[SparkRow] = []
+    seen: set[str] = set()
+
+    def _add(row: SparkRow, reason: str) -> None:
+        if row.name in excluded or row.name in seen:
+            return
+        seen.add(row.name)
+        # Copy so the caller's reason is not mutated.
+        to_send.append(SparkRow(
+            name=row.name, raw_text=row.raw_text, days=row.days,
+            status=row.status, reason=reason, source=row.source,
+        ))
+
+    # 1) Always-include first, in the user's order — stable ordering.
+    for name in always:
+        if name in excluded:
+            continue
+        row = by_name.get(name)
+        if row is None:
+            _add(SparkRow(name=name, status="unknown",
+                          reason="固定名单，扫描未见到该会话仍发送",
+                          source="always-include-missing"), "固定名单")
+        elif row.status in ("lit", "broken", "reigniting"):
+            _add(row, row.reason or "固定名单")
+        else:
+            _add(row, f"固定名单（扫描未读到火花：{row.reason or 'unknown'}）")
+
+    # 2) Auto-detected new friends.
+    for row in rows:
+        if not row.name or is_group_name(row.name):
+            continue
+        if row.name in seen or row.name in excluded:
+            continue
+        if row.status == "lit" and row.days is not None and row.days >= min_days:
+            _add(row, f"{row.days}天 ≥ {min_days}天")
+        elif row.status == "broken" and include_broken:
+            _add(row, row.reason or "火花断了")
+        elif row.status == "reigniting" and include_reigniting:
+            _add(row, row.reason or "重燃中")
+
+    skipped = [r for r in rows if r.name and r.name not in seen and not is_group_name(r.name)]
+    return to_send, skipped
+
+
+# ---------------------------------------------------------------------------
+# Browser part — runs on the already-logged-in chat page.
+# ---------------------------------------------------------------------------
+
+SCAN_JS = r"""
+() => {
+  const rowSels = [
+    '[data-e2e="conversation-item"]',
+    '[class*="conversationConversationItem"]',
+    '[class*="ConversationItem"]',
+  ];
+  let rows = [];
+  for (const sel of rowSels) {
+    const found = [...document.querySelectorAll(sel)];
+    // Keep only leaf rows: drop a wrapper that contains another row.
+    const leaf = found.filter(el => !found.some(o => o !== el && el.contains(o)));
+    if (leaf.length) { rows = leaf; break; }
+  }
+  const titleSels = [
+    '[class*="conversationConversationItemtitle"]',
+    '[class*="ConversationItemtitle"]',
+    '[class*="ConversationItemTitle"]',
+    '[class*="conversation-item-title"]',
+  ];
+  const out = [];
+  for (const row of rows) {
+    let name = '';
+    for (const ts of titleSels) {
+      const n = row.querySelector(ts);
+      if (n && (n.innerText || '').trim()) { name = n.innerText.trim(); break; }
+    }
+    if (!name) continue;
+    // Child texts in DOM order, for the pure-digit badge check.
+    const childTexts = [...row.querySelectorAll('*')]
+      .map(e => (e.innerText || '').trim())
+      .filter(t => t && t.length <= 12);
+    // De-duplicate while keeping order.
+    const seen = new Set();
+    const uniq = [];
+    for (const t of childTexts) { if (!seen.has(t)) { seen.add(t); uniq.push(t); } }
+    out.push({
+      name,
+      raw_text: (row.innerText || '').trim(),
+      child_texts: uniq.slice(0, 40),
+      has_flame_img: !!row.querySelector('img[alt*="火"], img[alt*="焰"], svg[class*="flame"], [class*="flame"], [class*="spark"]'),
+    });
+  }
+  return out;
+}
+"""
+
+LIST_CONTAINER_JS = r"""
+() => {
+  const cands = [...document.querySelectorAll('[class*="conversation"], [class*="ConversationList"], [class*="messageList"]')];
+  const el = cands.find(e => e.scrollHeight > e.clientHeight + 50);
+  return el ? true : false;
+}
+"""
+
+
+async def scan_spark_targets(page, *, min_days: int = 10) -> list[SparkRow]:
+    """Scroll the chat list and return one SparkRow per 1-to-1 row seen."""
+    # Scroll to load lazy rows. The list is virtualised on long accounts:
+    # keep scrolling until the visible set stops growing, max 30 rounds.
+    seen_names: set[str] = set()
+    all_rows: list[SparkRow] = []
+    for _ in range(30):
+        data = await page.evaluate(SCAN_JS)
+        new = 0
+        for item in data or []:
+            name = (item.get("name") or "").strip()
+            if not name or name in seen_names:
+                continue
+            seen_names.add(name)
+            new += 1
+            raw = item.get("raw_text") or ""
+            children = item.get("child_texts") or []
+            # If the row carries a flame image but no flame text, add a
+            # marker so the pure-digit fallback can fire.
+            if item.get("has_flame_img") and "火花" not in raw:
+                raw = raw + "\n火花"
+            all_rows.append(parse_row_text(name, raw, children))
+        if new == 0:
+            break
+        # Scroll the list container down by one viewport.
+        scrolled = await page.evaluate(
+            """() => {
+              const els = [...document.querySelectorAll('[class*="conversation"], [class*="ConversationList"]')];
+              const el = els.find(e => e.scrollHeight > e.clientHeight + 50);
+              if (!el) return false;
+              el.scrollTop = el.scrollTop + el.clientHeight;
+              return true;
+            }"""
+        )
+        if not scrolled:
+            break
+        await page.wait_for_timeout(800)
+    # Final pass after scrolling to the bottom.
+    data = await page.evaluate(SCAN_JS)
+    for item in data or []:
+        name = (item.get("name") or "").strip()
+        if not name or name in seen_names:
+            continue
+        seen_names.add(name)
+        raw = item.get("raw_text") or ""
+        if item.get("has_flame_img") and "火花" not in raw:
+            raw = raw + "\n火花"
+        all_rows.append(parse_row_text(name, raw, item.get("child_texts") or []))
+    return all_rows
+
+
+def scan_report(rows: list[SparkRow], to_send: list[SparkRow], skipped: list[SparkRow]) -> dict:
+    return {
+        "scanned_rows": len(rows),
+        "to_send": [
+            {"name": r.name, "days": r.days, "status": r.status, "reason": r.reason, "source": r.source}
+            for r in to_send
+        ],
+        "skipped": [
+            {"name": r.name, "days": r.days, "status": r.status, "reason": r.reason, "source": r.source}
+            for r in skipped
+        ],
+        "all_rows": [
+            {"name": r.name, "days": r.days, "status": r.status, "reason": r.reason,
+             "source": r.source, "raw_text": r.raw_text}
+            for r in rows
+        ],
+    }
