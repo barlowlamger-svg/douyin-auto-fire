@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import random
 import secrets
 from urllib.parse import urlsplit
@@ -10,6 +11,8 @@ from playwright.async_api import Locator, Page
 from app.douyin import DouyinChat, PageOperationError, first_visible
 from app.models import Message, Sticker
 from app.selectors import IMAGE_INPUTS, MESSAGE_INPUTS, STICKER_BUTTONS, STICKER_PANELS
+
+LOGGER = logging.getLogger("douyin_sender")
 
 
 def _monotonic() -> float:
@@ -156,7 +159,58 @@ async def send_text(chat: DouyinChat, content: str) -> None:
     before = await _mark_latest_outgoing_message(page)
     await page.wait_for_timeout(300)
     await _trigger_send(page)
-    await _confirm_outgoing_message(page, before, label="文字", expected_text=content)
+    try:
+        await _confirm_outgoing_message(page, before, label="文字", expected_text=content)
+    except PageOperationError as exc:
+        # v4 (2026-12-10 real run #5): all 9 sends failed with
+        # "文字发送失败，页面提示可以重试" and the run log had no deeper
+        # cause — no risk-control / verification / captcha text anywhere,
+        # and no screenshot was saved. Two changes here:
+        # 1) Log the failed bubble's visible text first, so the next
+        #    failure carries its on-page reason in the run log.
+        # 2) Use the retry control the page itself offers — once only.
+        #    (Stickers already retry this way; text never did.)
+        # If there is no retry control, the ORIGINAL error is re-raised
+        # unchanged, so callers/tests see the same failure as before.
+        detail = await _failed_message_detail(page)
+        if detail:
+            LOGGER.warning("文字发送失败，页面内容: %s", detail)
+        retried = False
+        try:
+            retried = await _click_retry_on_latest_failed_message(page)
+        except Exception:
+            retried = False
+        if retried:
+            LOGGER.info("文字发送失败，已点重试，重试确认中")
+            await _confirm_outgoing_message(page, before, label="文字", expected_text=content)
+            return
+        if detail:
+            raise PageOperationError(f"{exc}（页面内容：{detail}）") from exc
+        raise
+
+
+async def _failed_message_detail(page: Page) -> str:
+    """Visible text of the latest outgoing bubble + any page toast.
+
+    Runs only after a send failure, so its only job is diagnosis:
+    any error here must not mask the original failure — it returns
+    "" instead. Kept short (<= 500 chars) so the run log stays
+    readable; never includes cookies or credentials (bubble text
+    only — the message itself, which the user asked us to send).
+    """
+    try:
+        text = await page.evaluate(
+            """() => {
+              const bubble = document.querySelector('.messageMessageListlist [data-index="0"]');
+              const bubbleText = bubble ? (bubble.innerText || '').trim().slice(0, 200) : '';
+              const toast = [...document.querySelectorAll('[class*="toast"], [class*="Toast"]')]
+                .map(e => (e.innerText || '').trim()).filter(Boolean).slice(0, 3).join(' | ').slice(0, 200);
+              return JSON.stringify({bubble: bubbleText, toast});
+            }"""
+        )
+        return text if isinstance(text, str) else ""
+    except Exception:
+        return ""
 
 
 async def send_image(page: Page, image_path: str) -> None:
