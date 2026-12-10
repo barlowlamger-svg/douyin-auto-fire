@@ -1,0 +1,714 @@
+{
+  "scanned_rows": 47,
+  "to_send": [
+    {
+      "name": "我的眼中世界真的很美很模糊\n重燃中 1/3\n14分钟前",
+      "days": null,
+      "status": "reigniting",
+      "reason": "重燃中 1/3",
+      "source": "reigniting-text"
+    },
+    {
+      "name": "悲伤荷包蛋\n37\n昨天 16:02",
+      "days": 37,
+      "status": "lit",
+      "reason": "37天 ≥ 1天",
+      "source": "digit-child+flame"
+    }
+  ],
+  "skipped": [
+    {
+      "name": "Deverel×抖音 AI 夜校-4 群\n7分钟前",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 12 但无火焰标记，不推测",
+      "source": "digit-child-no-flame"
+    },
+    {
+      "name": "钟意的5级意父7群（CC负责）\n8分钟前",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "嚼星人\n696\n13分钟前",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 696 但无火焰标记，不推测",
+      "source": "digit-child-no-flame"
+    },
+    {
+      "name": "小李\n760\n14分钟前",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 760 但无火焰标记，不推测",
+      "source": "digit-child-no-flame"
+    },
+    {
+      "name": "大橘\n352\n14分钟前",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 352 但无火焰标记，不推测",
+      "source": "digit-child-no-flame"
+    },
+    {
+      "name": "🐷🍊\n45分钟前",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 3 但无火焰标记，不推测",
+      "source": "digit-child-no-flame"
+    },
+    {
+      "name": "1943\n03:29",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 1943 但无火焰标记，不推测",
+      "source": "digit-child-no-flame"
+    },
+    {
+      "name": "𝔂𝓵𝓭.觅遇🐑\n30\n03:24",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 30 但无火焰标记，不推测",
+      "source": "digit-child-no-flame"
+    },
+    {
+      "name": "陈伯12级真爱群7群\n02:40",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "爱丽丝梦游\n23\n00:37",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 23 但无火焰标记，不推测",
+      "source": "digit-child-no-flame"
+    },
+    {
+      "name": "L朱猪\n100\n昨天 14:00",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 100 但无火焰标记，不推测",
+      "source": "digit-child-no-flame"
+    },
+    {
+      "name": "Kelly\n昨天 13:34",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "大饼果子+油条\n155\n昨天 04:47",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 155 但无火焰标记，不推测",
+      "source": "digit-child-no-flame"
+    },
+    {
+      "name": "睡个好觉。\n前天",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 1 但无火焰标记，不推测",
+      "source": "digit-child-no-flame"
+    },
+    {
+      "name": "赖赖赖\n周一",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 9 但无火焰标记，不推测",
+      "source": "digit-child-no-flame"
+    },
+    {
+      "name": "游戏组队群-无敌凯\n昨天 16:05",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "呲牙小眯\n周日",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "乖乖\n12/03",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "CiCi呀～\n11/26",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "是小羊呀\n11/23",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "嗯。\n11/14",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "1613733933101966\n11/13",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "榴莲妹盘砂石\n11/04",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "讨厌远距离\n10/31",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "PAPA。, Same Moment, 梦谣\n10/23",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "MEISSEN·迈森健身游泳（ICC店）\n10/11",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "2162065160016843\n10/09",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "2937500628168190\n08/14",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "你的bibi猪\n10/09",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "·𝑵𝒚𝒔𝒐𝒏·\n08/14",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "小玲\n08/05",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "幸子\n08/05",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "那我呢\n08/01",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "晚上去搬砖\n07/08",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "呼lu lu\n07/02",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "小Q.\n06/21",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "ㅤㅤ\n06/21",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "2264593556323566\n06/21",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "山谷\n06/01",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "61849140640\n05/02",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "同程租车\n04/13",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "17610957492\n02/23",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "小野猫喵喵\n06/21",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "rabbit🐰\n05/02",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    },
+    {
+      "name": "小Q´\n02/23",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": ""
+    }
+  ],
+  "all_rows": [
+    {
+      "name": "Deverel×抖音 AI 夜校-4 群\n7分钟前",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 12 但无火焰标记，不推测",
+      "source": "digit-child-no-flame",
+      "raw_text": "Deverel×抖音 AI 夜校-4 群\n7分钟前\nDrake·W AIGC：暂不支持该消息类型\n12"
+    },
+    {
+      "name": "钟意的5级意父7群（CC负责）\n8分钟前",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "钟意的5级意父7群（CC负责）\n8分钟前\n青年钟意（核电站站长）：@所有人 意父们开播了！！"
+    },
+    {
+      "name": "嚼星人\n696\n13分钟前",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 696 但无火焰标记，不推测",
+      "source": "digit-child-no-flame",
+      "raw_text": "嚼星人\n696\n13分钟前\n分享[视频]\n5"
+    },
+    {
+      "name": "我的眼中世界真的很美很模糊\n重燃中 1/3\n14分钟前",
+      "days": null,
+      "status": "reigniting",
+      "reason": "重燃中 1/3",
+      "source": "reigniting-text",
+      "raw_text": "我的眼中世界真的很美很模糊\n重燃中 1/3\n14分钟前\n分享[图集]"
+    },
+    {
+      "name": "小李\n760\n14分钟前",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 760 但无火焰标记，不推测",
+      "source": "digit-child-no-flame",
+      "raw_text": "小李\n760\n14分钟前\n分享[图集]"
+    },
+    {
+      "name": "大橘\n352\n14分钟前",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 352 但无火焰标记，不推测",
+      "source": "digit-child-no-flame",
+      "raw_text": "大橘\n352\n14分钟前\n分享[图集]\n1"
+    },
+    {
+      "name": "🐷🍊\n45分钟前",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 3 但无火焰标记，不推测",
+      "source": "digit-child-no-flame",
+      "raw_text": "🐷🍊\n45分钟前\n分享[评论]\n3"
+    },
+    {
+      "name": "1943\n03:29",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 1943 但无火焰标记，不推测",
+      "source": "digit-child-no-flame",
+      "raw_text": "1943\n03:29\n拖地"
+    },
+    {
+      "name": "𝔂𝓵𝓭.觅遇🐑\n30\n03:24",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 30 但无火焰标记，不推测",
+      "source": "digit-child-no-flame",
+      "raw_text": "𝔂𝓵𝓭.觅遇🐑\n30\n03:24\n[早上好]\n1"
+    },
+    {
+      "name": "陈伯12级真爱群7群\n02:40",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "陈伯12级真爱群7群\n02:40\n🌈三文鱼想吃雪糕：分享[视频]"
+    },
+    {
+      "name": "爱丽丝梦游\n23\n00:37",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 23 但无火焰标记，不推测",
+      "source": "digit-child-no-flame",
+      "raw_text": "爱丽丝梦游\n23\n00:37\n分享[视频]"
+    },
+    {
+      "name": "悲伤荷包蛋\n37\n昨天 16:02",
+      "days": 37,
+      "status": "lit",
+      "reason": "37天",
+      "source": "digit-child+flame",
+      "raw_text": "悲伤荷包蛋\n37\n昨天 16:02\n[续火花]"
+    },
+    {
+      "name": "L朱猪\n100\n昨天 14:00",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 100 但无火焰标记，不推测",
+      "source": "digit-child-no-flame",
+      "raw_text": "L朱猪\n100\n昨天 14:00\n分享[视频]"
+    },
+    {
+      "name": "Kelly\n昨天 13:34",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "Kelly\n昨天 13:34\n带带弟弟"
+    },
+    {
+      "name": "大饼果子+油条\n155\n昨天 04:47",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 155 但无火焰标记，不推测",
+      "source": "digit-child-no-flame",
+      "raw_text": "大饼果子+油条\n155\n昨天 04:47\n[杀马特]"
+    },
+    {
+      "name": "睡个好觉。\n前天",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 1 但无火焰标记，不推测",
+      "source": "digit-child-no-flame",
+      "raw_text": "睡个好觉。\n前天\n是呀\n1"
+    },
+    {
+      "name": "赖赖赖\n周一",
+      "days": null,
+      "status": "unknown",
+      "reason": "数字 9 但无火焰标记，不推测",
+      "source": "digit-child-no-flame",
+      "raw_text": "赖赖赖\n周一\n分享[视频]\n9"
+    },
+    {
+      "name": "游戏组队群-无敌凯\n昨天 16:05",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "游戏组队群-无敌凯\n昨天 16:05\n：分享[图集]"
+    },
+    {
+      "name": "呲牙小眯\n周日",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "呲牙小眯\n周日\n[赞][赞][赞]"
+    },
+    {
+      "name": "乖乖\n12/03",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "乖乖\n12/03\n我晚上回去再练练"
+    },
+    {
+      "name": "CiCi呀～\n11/26",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "CiCi呀～\n11/26\n分享[视频]"
+    },
+    {
+      "name": "是小羊呀\n11/23",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "是小羊呀\n11/23\n分享[视频]"
+    },
+    {
+      "name": "嗯。\n11/14",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "嗯。\n11/14\n又变漂亮了"
+    },
+    {
+      "name": "1613733933101966\n11/13",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "1613733933101966\n11/13\n对方回复或关注你之前，只能发送一条文字消息。请礼貌发言，自觉遵守《抖音自律公约》"
+    },
+    {
+      "name": "榴莲妹盘砂石\n11/04",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "榴莲妹盘砂石\n11/04\n可以认识一下吗，我做物流的"
+    },
+    {
+      "name": "讨厌远距离\n10/31",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "讨厌远距离\n10/31\n[生日祝福]"
+    },
+    {
+      "name": "PAPA。, Same Moment, 梦谣\n10/23",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "PAPA。, Same Moment, 梦谣\n10/23\n：转发[链接]：陈伯(全能王)正在直播"
+    },
+    {
+      "name": "MEISSEN·迈森健身游泳（ICC店）\n10/11",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "MEISSEN·迈森健身游泳（ICC店）\n10/11\n诚邀您评价本次服务（匿名）"
+    },
+    {
+      "name": "2162065160016843\n10/09",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "2162065160016843\n10/09\n好"
+    },
+    {
+      "name": "2937500628168190\n08/14",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "2937500628168190\n08/14\n？"
+    },
+    {
+      "name": "你的bibi猪\n10/09",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "你的bibi猪\n10/09\n好"
+    },
+    {
+      "name": "·𝑵𝒚𝒔𝒐𝒏·\n08/14",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "·𝑵𝒚𝒔𝒐𝒏·\n08/14\n？"
+    },
+    {
+      "name": "小玲\n08/05",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "小玲\n08/05\n我抢到取消了"
+    },
+    {
+      "name": "幸子\n08/05",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "幸子\n08/05\n分享[视频]"
+    },
+    {
+      "name": "那我呢\n08/01",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "那我呢\n08/01\n[表情]"
+    },
+    {
+      "name": "晚上去搬砖\n07/08",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "晚上去搬砖\n07/08\n分享[视频]"
+    },
+    {
+      "name": "呼lu lu\n07/02",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "呼lu lu\n07/02\n分享[直播]：PeRo手抖（三角洲行动）"
+    },
+    {
+      "name": "小Q.\n06/21",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "小Q.\n06/21\n明天要上班了"
+    },
+    {
+      "name": "ㅤㅤ\n06/21",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "ㅤㅤ\n06/21\n奇妙烟花[米妮][米奇]"
+    },
+    {
+      "name": "2264593556323566\n06/21",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "2264593556323566\n06/21\n对方回复或关注你之前，只能发送一条文字消息。请礼貌发言，自觉遵守《抖音自律公约》"
+    },
+    {
+      "name": "山谷\n06/01",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "山谷\n06/01\n分享[视频]"
+    },
+    {
+      "name": "61849140640\n05/02",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "61849140640\n05/02\n使用Apple服务有优惠，去查看"
+    },
+    {
+      "name": "同程租车\n04/13",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "同程租车\n04/13\n您对本次服务还满意吗？"
+    },
+    {
+      "name": "17610957492\n02/23",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "17610957492\n02/23\n实话实说"
+    },
+    {
+      "name": "小野猫喵喵\n06/21",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "小野猫喵喵\n06/21\n对方回复或关注你之前，只能发送一条文字消息。请礼貌发言，自觉遵守《抖音自律公约》"
+    },
+    {
+      "name": "rabbit🐰\n05/02",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "rabbit🐰\n05/02\n使用Apple服务有优惠，去查看"
+    },
+    {
+      "name": "小Q´\n02/23",
+      "days": null,
+      "status": "unknown",
+      "reason": "",
+      "source": "",
+      "raw_text": "小Q´\n02/23\n实话实说"
+    }
+  ]
+}
