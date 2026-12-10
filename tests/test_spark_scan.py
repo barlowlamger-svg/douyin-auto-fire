@@ -35,6 +35,56 @@ def test_group_skipped():
     assert is_group_name("测试(7)") is True
     assert is_group_name("小李") is False
 
+def test_newcomer_min_days_3():
+    # Superseded by the 2026-12-10 "has spark" rule (min_days=1):
+    # kept as a threshold check — 3 days still passes at min_days=1.
+    rows = [
+        parse_row_text("新人3天", "新人3天\n3\n火花"),
+        parse_row_text("新人2天", "新人2天\n2\n火花"),
+    ]
+    to_send, _ = select_targets(rows, min_days=3, always_include=[])
+    names = [r.name for r in to_send]
+    assert "新人3天" in names
+    assert "新人2天" not in names
+
+
+def test_newcomer_has_spark_rule():
+    # User rule 2026-12-10: 有火花就发，没有就不发 (min_days=1).
+    rows = [
+        parse_row_text("新人1天", "新人1天\n1\n火花"),
+        parse_row_text("没火花的人", "没火花的人\n你好"),
+    ]
+    to_send, skipped = select_targets(rows, min_days=1, always_include=[])
+    names = [r.name for r in to_send]
+    assert "新人1天" in names
+    assert "没火花的人" not in names
+
+
+def test_auto_only_no_fixed_list():
+    # User rule 2026-12-10: 取消固定名单 — only scanned spark rows send.
+    rows = [
+        parse_row_text("有火花的人", "有火花的人\n5\n火花"),
+        parse_row_text("没火花的人", "没火花的人\n你好"),
+    ]
+    to_send, _ = select_targets(rows, min_days=1, always_include=[])
+    assert [r.name for r in to_send] == ["有火花的人"]
+
+
+def test_icon_only_spark_counts():
+    # Spark icon with no readable number still counts (any colour).
+    r = parse_row_text("水滴的人", "水滴的人\n你好\n火花")
+    assert r.status == "lit" and r.reason == "有火花图标"
+
+
+def test_fixed_list_not_rechecked():
+    # User rule 2026-12-10: fixed list is sent without re-checking scan.
+    # Even when the scan row says unknown / no badge, it is still sent.
+    rows = [parse_row_text("小李", "小李\n你好")]
+    to_send, _ = select_targets(rows, min_days=3, always_include=["小李"])
+    assert [r.name for r in to_send] == ["小李"]
+    assert to_send[0].reason == "固定名单"
+
+
 def test_select_targets_min_days_and_always_include():
     rows = [
         parse_row_text("小李", "小李\n759\n火花"),
