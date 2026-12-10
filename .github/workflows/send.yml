@@ -7,7 +7,6 @@ on:
         description: Only verify login and friends without sending
         type: boolean
         default: false
-  # 使用 GitHub Actions 的日程时把下面三行注释删掉；用外部 cron 不用管
   schedule:
     - cron: "1 0 * * *"
       timezone: "Asia/Shanghai"
@@ -117,6 +116,13 @@ jobs:
           else
             python run.py
           fi
+      - name: Upload spark scan report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: douyin-spark-scan-${{ github.run_id }}
+          path: artifacts/spark-scan.json
+          retention-days: 7
       - name: Upload diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
