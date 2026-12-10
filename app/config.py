@@ -7,7 +7,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 
-from app.models import Message, Settings, Sticker, Target, TaskConfig
+from app.models import AutoDetectConfig, Message, Settings, Sticker, Target, TaskConfig
 
 
 class ConfigError(ValueError):
@@ -96,6 +96,7 @@ def load_task(settings: Settings) -> TaskConfig:
         prevent_duplicates=raw.get("prevent_duplicates", False),
         target_open_retries=target_open_retries,
         target_open_timeout_seconds=target_open_timeout_seconds,
+        auto_detect=_parse_auto_detect(raw.get("auto_detect", {})),
     )
     if not isinstance(task.continue_on_error, bool):
         raise ConfigError("continue_on_error 必须是布尔值")
@@ -104,6 +105,42 @@ def load_task(settings: Settings) -> TaskConfig:
 
     _validate_stickers(task)
     return task
+
+
+def _parse_auto_detect(raw: Any) -> AutoDetectConfig:
+    if raw is None:
+        return AutoDetectConfig()
+    if not isinstance(raw, dict):
+        raise ConfigError("auto_detect 必须是对象")
+    enabled = raw.get("enabled", False)
+    if not isinstance(enabled, bool):
+        raise ConfigError("auto_detect.enabled 必须是布尔值")
+    min_days = raw.get("min_days", 10)
+    if isinstance(min_days, bool) or not isinstance(min_days, int) or min_days < 1:
+        raise ConfigError("auto_detect.min_days 必须是 ≥1 的整数")
+    max_targets = raw.get("max_targets", 30)
+    if isinstance(max_targets, bool) or not isinstance(max_targets, int) or max_targets < 1:
+        raise ConfigError("auto_detect.max_targets 必须是 ≥1 的整数")
+
+    def _name_list(key: str) -> tuple[str, ...]:
+        value = raw.get(key, [])
+        if not isinstance(value, list) or not all(isinstance(v, str) and v.strip() for v in value):
+            raise ConfigError(f"auto_detect.{key} 必须是非空字符串数组")
+        return tuple(v.strip() for v in value)
+
+    include_broken = raw.get("include_broken", True)
+    include_reigniting = raw.get("include_reigniting", True)
+    if not isinstance(include_broken, bool) or not isinstance(include_reigniting, bool):
+        raise ConfigError("auto_detect.include_broken / include_reigniting 必须是布尔值")
+    return AutoDetectConfig(
+        enabled=enabled,
+        min_days=min_days,
+        include_broken=include_broken,
+        include_reigniting=include_reigniting,
+        max_targets=max_targets,
+        always_include=_name_list("always_include"),
+        exclude=_name_list("exclude"),
+    )
 
 
 def parse_auth_json(value: str, label: str) -> Any:
