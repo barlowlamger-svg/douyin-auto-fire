@@ -503,6 +503,73 @@ async def test_send_text_raises_when_confirmation_fails(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
+async def test_send_text_retries_once_via_retry_marker_when_failed(monkeypatch) -> None:
+    # v4 (2026-12-10 real run #5): all 9 text sends failed with
+    # "文字发送失败，页面提示可以重试". Text never used the retry
+    # control the page offers (stickers did). First confirm fails,
+    # retry marker is clicked once, second confirm succeeds.
+    page = MagicMock()
+    page.keyboard.insert_text = AsyncMock()
+    page.wait_for_function = AsyncMock()
+    page.wait_for_timeout = AsyncMock()
+    editor = MagicMock()
+    editor.click = AsyncMock()
+    editor.page = page
+    chat = MagicMock()
+    chat.message_input = AsyncMock(return_value=editor)
+    calls = {"confirm": 0, "retry": 0}
+
+    monkeypatch.setattr("app.sender._mark_latest_outgoing_message", AsyncMock(return_value=("anchor", "")))
+    monkeypatch.setattr("app.sender._trigger_send", AsyncMock())
+    monkeypatch.setattr("app.sender._failed_message_detail", AsyncMock(return_value=""))
+
+    async def fail_then_succeed(_page, *_args, **_kwargs):
+        calls["confirm"] += 1
+        if calls["confirm"] == 1:
+            raise PageOperationError("文字发送失败，页面提示可以重试")
+
+    async def fake_retry(_page):
+        calls["retry"] += 1
+        return True
+
+    monkeypatch.setattr("app.sender._confirm_outgoing_message", fail_then_succeed)
+    monkeypatch.setattr("app.sender._click_retry_on_latest_failed_message", fake_retry)
+
+    await send_text(chat, "🔥")
+
+    assert calls["confirm"] == 2
+    assert calls["retry"] == 1
+
+
+@pytest.mark.asyncio
+async def test_send_text_reraises_original_when_no_retry_marker(monkeypatch) -> None:
+    # No retry control on the failed bubble: the ORIGINAL error must
+    # come back unchanged (existing callers/tests depend on it).
+    page = MagicMock()
+    page.keyboard.insert_text = AsyncMock()
+    page.wait_for_function = AsyncMock()
+    page.wait_for_timeout = AsyncMock()
+    editor = MagicMock()
+    editor.click = AsyncMock()
+    editor.page = page
+    chat = MagicMock()
+    chat.message_input = AsyncMock(return_value=editor)
+
+    monkeypatch.setattr("app.sender._mark_latest_outgoing_message", AsyncMock(return_value=("anchor", "")))
+    monkeypatch.setattr("app.sender._trigger_send", AsyncMock())
+    monkeypatch.setattr("app.sender._failed_message_detail", AsyncMock(return_value=""))
+    monkeypatch.setattr("app.sender._click_retry_on_latest_failed_message", AsyncMock(return_value=False))
+
+    async def fail(_page, *_args, **_kwargs):
+        raise PageOperationError("文字已发送，但没有检测到新的已发送消息")
+
+    monkeypatch.setattr("app.sender._confirm_outgoing_message", fail)
+
+    with pytest.raises(PageOperationError, match="没有检测到新的已发送消息"):
+        await send_text(chat, "你好")
+
+
+@pytest.mark.asyncio
 async def test_restore_composer_presses_escape_and_focuses(monkeypatch) -> None:
     page = MagicMock()
     page.keyboard.press = AsyncMock()
