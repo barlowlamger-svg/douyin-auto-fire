@@ -32,6 +32,18 @@ class Sticker:
 
 
 @dataclass(frozen=True)
+class AutoDetectConfig:
+    """Auto-detect rule. Disabled by default — static list behaviour is unchanged."""
+    enabled: bool = False
+    min_days: int = 10
+    include_broken: bool = True
+    include_reigniting: bool = True
+    max_targets: int = 30
+    always_include: tuple[str, ...] = ()
+    exclude: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class TaskConfig:
     task_id: str
     timezone: str
@@ -43,6 +55,7 @@ class TaskConfig:
     prevent_duplicates: bool
     target_open_retries: int = 1
     target_open_timeout_seconds: float = 15.0
+    auto_detect: AutoDetectConfig = AutoDetectConfig()
 
 
 @dataclass(frozen=True)
