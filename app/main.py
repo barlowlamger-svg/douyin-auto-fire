@@ -23,6 +23,7 @@ from app.notifier import send_dingtalk_notification, send_webhook_notification
 from app.privacy import RedactingFormatter, build_target_aliases, redact_text, target_alias
 from app.progress import create_single_run_progress
 from app.sender import send_message
+from app.spark_scan import scan_report, scan_spark_targets, select_targets
 
 
 LOGGER = logging.getLogger("douyin_sender")
@@ -81,6 +82,51 @@ async def run(dry_run: bool = False, env_file: str | None = None) -> int:
                 results.append(TargetResult(target=label, status="failed", error=str(exc)))
                 metrics.record_target_failure(type(exc).__name__)
                 fatal_error = exc
+
+            # 阶段2.5: 自动检测火花（仅当 auto_detect.enabled）
+            # 扫描失败绝不中断整轮：回落到静态名单，继续发送。
+            if fatal_error is None and task.auto_detect.enabled:
+                try:
+                    scanned = await scan_spark_targets(page, min_days=task.auto_detect.min_days)
+                    # 静态名单的消息模板：新发现的好友沿用第一条模板。
+                    default_messages = task.targets[0].messages if task.targets else ()
+                    from dataclasses import replace as _replace
+                    from app.models import Target as _Target
+                    to_send, skipped = select_targets(
+                        scanned,
+                        min_days=task.auto_detect.min_days,
+                        include_broken=task.auto_detect.include_broken,
+                        include_reigniting=task.auto_detect.include_reigniting,
+                        always_include=list(task.auto_detect.always_include) or [t.name for t in task.targets],
+                        exclude=list(task.auto_detect.exclude),
+                    )
+                    # 上限保护：防止一次扫出几十人被风控。
+                    to_send = to_send[: task.auto_detect.max_targets]
+                    merged = []
+                    existing = {t.name: t for t in task.targets}
+                    for row in to_send:
+                        if row.name in existing:
+                            merged.append(existing[row.name])
+                        else:
+                            merged.append(_Target(name=row.name, messages=default_messages))
+                    if merged:
+                        task = _replace(task, targets=tuple(merged))
+                        aliases = build_target_aliases(task.targets)
+                        _configure_logging(settings.artifacts_dir, aliases)
+                        multi_stage, target_progress = create_single_run_progress(len(task.targets))
+                    report = scan_report(scanned, to_send, skipped)
+                    (settings.artifacts_dir / "spark-scan.json").write_text(
+                        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+                    )
+                    LOGGER.info(
+                        "自动检测：扫描 %d 个会话，待发送 %d 人（%s），跳过 %d 人",
+                        len(scanned),
+                        len(to_send),
+                        "、".join(f"{r.name}({r.reason})" for r in to_send) or "无",
+                        len(skipped),
+                    )
+                except Exception:
+                    LOGGER.exception("自动检测失败，回落到静态名单继续发送")
 
             # 阶段3: 发送消息
             if fatal_error is None:
